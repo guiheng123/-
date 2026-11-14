@@ -95,13 +95,16 @@ function createDraggableFab({ element, defaultBottom = 24, onMoveFrame, onSnapCo
         if (!isDragging) return;
         pendingX = ex;
         pendingY = ey;
+        // 同步更新 hasMoved，防止 onEnd 取消 RAF 后标志未更新
+        const syncDx = ex - startX;
+        const syncDy = ey - startY;
+        if (Math.abs(syncDx) > 3 || Math.abs(syncDy) > 3) hasMoved = true;
         if (dragRafId) return;
 
         dragRafId = requestAnimationFrame(() => {
             dragRafId = 0;
             const dx = pendingX - startX;
             const dy = pendingY - startY;
-            if (Math.abs(dx) > 3 || Math.abs(dy) > 3) hasMoved = true;
             const clamped = clamp(originX + dx, originY + dy);
             fab.style.transform = 'translate(' + (clamped.x - originX) + 'px,' + (clamped.y - originY) + 'px)';
             runPanelUpdate();

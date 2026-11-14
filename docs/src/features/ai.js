@@ -7,6 +7,7 @@ import { showAlert, showDialog } from '../components/Dialog.js';
 import { parseTextWithConfig } from '../core/parser.js';
 import { PRESET_FORMATS } from '../config/presets.js';
 import { normalizeQuestions, questionsToText } from '../core/dataProcessor.js';
+import { readOpenAIStream } from '../utils/sse.js';
 
 // AI 配置状态
 let aiEnabled = false;
@@ -669,39 +670,14 @@ ${formatExample}
             throw new Error(`API 请求失败: ${response.status} ${response.statusText}`);
         }
 
-        // 流式读取响应
         const streamEl = $('aiStreamContent');
-        const reader = response.body.getReader();
-        const decoder = new TextDecoder('utf-8');
-        let buffer = '';
-
-        while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
-
-            buffer += decoder.decode(value, { stream: true });
-            const lines = buffer.split('\n');
-            buffer = lines.pop() || '';
-
-            for (const line of lines) {
-                const trimmed = line.trim();
-                if (!trimmed || !trimmed.startsWith('data:')) continue;
-                const dataStr = trimmed.slice(5).trim();
-                if (dataStr === '[DONE]') continue;
-
-                try {
-                    const chunk = JSON.parse(dataStr);
-                    const delta = chunk.choices?.[0]?.delta?.content || '';
-                    if (delta) {
-                        streamedContent += delta;
-                        if (streamEl) {
-                            streamEl.textContent = streamedContent;
-                            streamEl.scrollTop = streamEl.scrollHeight;
-                        }
-                    }
-                } catch (_) { /* 忽略非 JSON 行 */ }
+        await readOpenAIStream(response, delta => {
+            streamedContent += delta;
+            if (streamEl) {
+                streamEl.textContent = streamedContent;
+                streamEl.scrollTop = streamEl.scrollHeight;
             }
-        }
+        });
         
         const content = streamedContent;
         if (!content.trim()) {

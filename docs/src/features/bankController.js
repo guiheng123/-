@@ -115,12 +115,12 @@ export async function confirmSaveToBank() {
     if (!bankName) bankName = '题库 ' + new Date().toLocaleDateString();
 
     const result = addQuestionBank(bankName, selectedQs);
-    if (!result.bank) {
-        await showAlert('保存失败：没有可写入的有效题目', '⚠️');
-        return;
-    }
     if (!result.saved) {
         await showAlert('保存失败：本地存储空间不足或浏览器限制了存储', '⚠️');
+        return;
+    }
+    if (!result.bank) {
+        await showAlert('保存失败：没有可写入的有效题目', '⚠️');
         return;
     }
 
@@ -129,9 +129,13 @@ export async function confirmSaveToBank() {
     const answers = getUserAnswers();
     if (answers && answers.some(a => a !== null && a !== undefined)) {
         const selectedAnswers = selectedAnswerIndices.map(i => answers[i]);
-        const resultSaved = updateBankResults(activeBankId, selectedAnswers, selectedQs);
+        const mappedQuestions = selectedQs.map((question, index) => ({
+            ...question,
+            _bankIndex: result.questionIndices[index]
+        }));
+        const resultSaved = updateBankResults(activeBankId, selectedAnswers, mappedQuestions);
         if (!resultSaved) {
-            await showAlert('题库已创建，但答题记录保存失败', '⚠️');
+            await showAlert('题库已保存，但答题记录未能持久化，请检查本地存储空间', '⚠️');
         }
     }
 

@@ -1,143 +1,107 @@
-# 📝 极简答题系统 Pro
+# EasyExam
 
-一个纯前端的在线答题系统，支持多种题目格式导入、AI 出题、题库管理和快捷键操作。无需后端，开箱即用。
+EasyExam 是一个纯前端选择题练习应用。无需构建或后端服务，可通过本地静态服务器或 GitHub Pages 使用。应用代码和部署入口位于 `docs/`。
 
-> [!NOTE]
-> 本项目代码由 AI 生成。
+## 功能
 
-> **在线体验**：通过 GitHub Pages 部署 `docs/` 目录即可直接使用。
+- 从 TXT、JSON 文件或粘贴文本导入题目
+- 使用标准、序号、括号、英文和简洁中文预设解析文本，也可保存自定义解析格式
+- 随机题目与选项、题目导航、计时、成绩统计和错题回顾
+- 在浏览器本地创建题库、合并题目并追踪答题结果
+- 配置 OpenAI 兼容 API，用于生成题目、流式解析和题目对话
+- 自定义键盘快捷键，支持 KaTeX 数学公式
+- 适配桌面和移动设备
 
-## ✨ 功能特性
+## 快速开始
 
-- **多种导入方式** — 支持文件导入（`.txt` / `.json`）、文本粘贴、AI 出题、题库选择
-- **灵活的格式解析** — 内置标准格式、序号格式、括号格式、英文格式等预设，也支持自定义正则解析
-- **AI 出题 & 解析** — 接入 OpenAI 兼容 API，支持多配置管理、AI 对话和题目解析
-- **题库管理** — 本地持久化存储题库，支持增删改查和答题状态追踪
-- **答题模式** — 题目/选项随机打乱、实时计时、答题进度追踪、成绩回顾
-- **快捷键系统** — 可自定义的键盘快捷键，支持数字键选择选项、方向键切换题目
-- **数学公式渲染** — 集成 KaTeX，支持 LaTeX 数学公式显示
-- **响应式设计** — 适配桌面端和移动端
-- **数据安全** — API Token 本地混淆存储，所有数据保存在浏览器 localStorage
-
-## 📁 项目结构
-
-```
-EasyExam/
-├── docs/                    # 应用主目录（可直接部署）
-│   ├── index.html           # 入口页面
-│   ├── styles/              # 样式文件
-│   │   ├── base.css         # 基础样式与变量
-│   │   ├── components.css   # 组件样式
-│   │   ├── quiz.css         # 答题页样式
-│   │   ├── ai.css           # AI 功能样式
-│   │   ├── questionBank.css # 题库样式
-│   │   └── responsive.css   # 响应式适配
-│   └── src/                 # JavaScript 模块
-│       ├── main.js          # 应用入口
-│       ├── events.js        # 事件绑定
-│       ├── state.js         # 全局状态管理
-│       ├── config/          # 配置
-│       ├── core/            # 核心逻辑（解析、存储、数据处理）
-│       ├── features/        # 功能模块（答题、AI、题库、快捷键等）
-│       ├── components/      # UI 组件（弹窗、侧边栏等）
-│       └── utils/           # 工具函数
-├── LICENSE                  # MIT 许可证
-└── README.md
-```
-
-## 🚀 使用方式
-
-### 直接打开
-
-项目为纯前端应用，无需构建。直接在浏览器中打开 `docs/index.html` 即可使用。
-
-### GitHub Pages 部署
-
-1. 将仓库推送到 GitHub
-2. 进入仓库 Settings → Pages
-3. Source 选择 `main` 分支，目录选择 `/docs`
-4. 保存后即可通过 `https://<用户名>.github.io/EasyExam/` 访问
-
-### 本地服务器（可选）
-
-由于使用了 ES Modules，本地开发建议通过 HTTP 服务器访问：
+建议通过 HTTP 静态服务器运行，以确保浏览器 ES Modules 正常加载。
 
 ```bash
-# 使用 Python
-cd docs && python -m http.server 8080
-
-# 或使用 Node.js
-npx serve docs
+# Python
+python -m http.server 8080 --directory docs
 ```
 
-## 📖 题目格式示例
+然后打开 <http://localhost:8080>。
+
+也可以直接打开 `docs/index.html`；部分浏览器对 `file://` 下的模块加载有限制，因此遇到空白页面时请改用本地服务器。
+
+## GitHub Pages 部署
+
+1. 将仓库推送到 GitHub。
+2. 打开仓库的 **Settings → Pages**。
+3. 将发布来源设为 `main` 分支的 `/docs` 目录。
+4. 等待部署完成后，从 Pages 页面提供的地址访问。
+
+## 导入格式
 
 ### 标准格式
 
-```
-Q: 以下哪个是 Python 的特点？
-A: 编译型语言
-B: 解释型语言
-C: 汇编语言
-D: 机器语言
+每题需要题干、至少两个选项和答案；解析可选。不同题目可以用 `---` 分隔。
+
+```text
+Q: HTTP 默认使用哪个端口？
+A: 21
+B: 80
+C: 443
+D: 8080
 答案: B
-解析: Python 是一种解释型、面向对象的高级编程语言
+解析: HTTP 默认端口为 80。
 ---
-Q: HTTP 默认端口号是多少？
-A: 80
-B: 443
-C: 8080
-D: 3306
-答案: A
+Q: 下列哪项是 JavaScript 框架？
+A: Django
+B: Laravel
+C: Vue
+D: Rails
+答案: C
 ```
 
-### 序号格式
+题干、选项和解析可跨多行书写；答案行使用 `答案:`、`Answer:` 等标记。
 
-```
-1. 计算机的核心部件是什么？
-A. 硬盘
-B. CPU
-C. 内存
-D. 显卡
-答案: B
-```
+### 其他预设
 
-### JSON 格式
+- **序号格式**：题目以 `1.` 或 `1、` 开头，选项以 `A.`、`A、` 等开头。
+- **括号格式**：题干以 `【题目】` 开头，选项如 `（A）`。
+- **English Format**：使用 `Question:`、`Answer:`、`Explanation:`。
+- **简洁中文**：题干不带标记，选项使用 `A、` 等格式。
+
+选择文件导入时会依次尝试预设格式；粘贴导入时可手动选择解析格式。JSON 文件支持题目数组，或包含 `questions` 数组的对象。每道题至少要有 `question`、两个 `options` 和有效的 `answer`。
 
 ```json
 [
   {
-    "question": "HTTP 默认端口号是多少？",
+    "question": "HTTP 默认使用哪个端口？",
     "options": [
-      { "letter": "A", "text": "80" },
-      { "letter": "B", "text": "443" },
-      { "letter": "C", "text": "8080" },
-      { "letter": "D", "text": "3306" }
+      { "letter": "A", "text": "21" },
+      { "letter": "B", "text": "80" },
+      { "letter": "C", "text": "443" },
+      { "letter": "D", "text": "8080" }
     ],
-    "answer": "A",
-    "explanation": "HTTP 默认使用 80 端口"
+    "answer": "B",
+    "explanation": "HTTP 默认端口为 80。"
   }
 ]
 ```
 
-## ⌨️ 快捷键
+## AI 配置
 
-| 快捷键 | 功能 |
-|--------|------|
-| `1` / `2` / `3` / `4` | 选择选项 A / B / C / D |
-| `←` / `→` | 上一题 / 下一题 |
+在设置中启用 AI 并填写 OpenAI 兼容接口的完整请求 URL、API Token 和模型名称。接口需允许浏览器跨域请求（CORS），并支持聊天补全格式；流式请求使用 SSE，兼容实现也可返回 NDJSON。
 
-快捷键可在设置中自定义。
+API Token 与题库等设置保存在当前浏览器的 `localStorage`。Token 仅经过可逆混淆，不是加密；请勿在共享设备或不可信环境中保存敏感凭据。清理浏览器站点数据会删除本地题库和设置，建议定期导出备份。
 
-## 🤖 AI 出题配置
+## 快捷键
 
-支持任何 OpenAI 兼容的 API 接口：
+答题页面启用快捷键后，默认按 `1` 至 `4` 选择 A 至 D，按 `←` / `→` 切换题目。快捷键可在设置中修改。
 
-1. 在首页点击设置图标
-2. 填入 API 地址、Token 和模型名称
-3. 支持多套配置切换
-4. 配置完成后即可使用 AI 出题和 AI 解析功能
+## 开发与测试
 
-## 📄 许可证
+项目没有构建步骤，前端使用原生 JavaScript ES Modules。运行无第三方依赖的回归检查需要 Node.js 18 或更新版本：
+
+```bash
+npm test
+```
+
+核心实现位于 `docs/src/`：`core/` 包含解析、存储和数据处理；`features/` 包含答题、题库和 AI 流程；`utils/` 包含通用工具。静态页面与样式分别位于 `docs/index.html` 和 `docs/styles/`。
+
+## 许可证
 
 [MIT License](LICENSE) © guiheng123

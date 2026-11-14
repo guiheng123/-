@@ -2,6 +2,7 @@
 import { $, escapeHtml } from '../utils/dom.js';
 import { getAIConfig, getAnalysisPrompt } from './ai.js';
 import { fetchWithTimeout } from '../utils/api.js';
+import { readOpenAIStream } from '../utils/sse.js';
 import { getCurrentQuestion, getCurrentIndex, getQuestions, getUserAnswers } from './quiz.js';
 
 // AI 聊天状态
@@ -516,9 +517,6 @@ export async function sendAIChatMessage(customText) {
                 if (loadingNode && loadingNode.parentNode) loadingNode.remove();
                 streamNode = appendAIChatMessage('assistant', '', 'streaming', { sessionKey, skipCache: true });
 
-                const reader = response.body.getReader();
-                const decoder = new TextDecoder('utf-8');
-                let buffer = '';
                 let streamedContent = '';
                 let rafId = null;
                 let pendingRender = false;
@@ -547,49 +545,16 @@ export async function sendAIChatMessage(customText) {
                     if (pendingRender) doRender();
                 };
 
-                while (true) {
-                    const { done, value } = await reader.read();
-                    if (done) break;
-                    if (requestVersion !== aiChatRequestVersion || sessionKey !== aiChatCurrentSessionKey) {
-                        if (rafId !== null) cancelAnimationFrame(rafId);
-                        if (streamNode && streamNode.parentNode) streamNode.remove();
-                        reader.cancel();
-                        return;
-                    }
-
-                    buffer += decoder.decode(value, { stream: true });
-                    const lines = buffer.split('\n');
-                    buffer = lines.pop() || '';
-
-                    for (const line of lines) {
-                        const trimmed = line.trim();
-                        if (!trimmed || !trimmed.startsWith('data:')) continue;
-                        const dataStr = trimmed.slice(5).trim();
-                        if (dataStr === '[DONE]') continue;
-
-                        try {
-                            const chunk = JSON.parse(dataStr);
-                            const delta = chunk.choices?.[0]?.delta?.content || '';
-                            if (delta) {
-                                streamedContent += delta;
-                                scheduleRender();
-                            }
-                        } catch (_) { /* 忽略非 JSON 行 */ }
-                    }
-                }
-
-                if (buffer.trim().startsWith('data:')) {
-                    const dataStr = buffer.trim().slice(5).trim();
-                    if (dataStr && dataStr !== '[DONE]') {
-                        try {
-                            const chunk = JSON.parse(dataStr);
-                            const delta = chunk.choices?.[0]?.delta?.content || '';
-                            if (delta) {
-                                streamedContent += delta;
-                                scheduleRender();
-                            }
-                        } catch (_) {}
-                    }
+                const streamCompleted = await readOpenAIStream(response, delta => {
+                    if (requestVersion !== aiChatRequestVersion || sessionKey !== aiChatCurrentSessionKey) return false;
+                    streamedContent += delta;
+                    scheduleRender();
+                    return true;
+                });
+                if (!streamCompleted || requestVersion !== aiChatRequestVersion || sessionKey !== aiChatCurrentSessionKey) {
+                    if (rafId !== null) cancelAnimationFrame(rafId);
+                    if (streamNode && streamNode.parentNode) streamNode.remove();
+                    return;
                 }
 
                 // 确保最后一帧内容已渲染

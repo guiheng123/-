@@ -8,9 +8,37 @@ let banks = [];
 
 export function loadQuestionBanks() {
     const raw = safeLocalStorageGet(STORAGE_KEY);
-    banks = raw ? (safeJsonParse(raw) || []) : [];
+    const parsed = raw ? safeJsonParse(raw, []) : [];
+    banks = Array.isArray(parsed) ? parsed.filter(bank =>
+        bank && typeof bank === 'object'
+        && (typeof bank.id === 'number' || typeof bank.id === 'string')
+        && typeof bank.name === 'string'
+        && Array.isArray(bank.questions)
+    ) : [];
     for (const bank of banks) {
-        if (!bank.results) bank.results = {};
+        const oldQuestions = bank.questions;
+        const oldResults = bank.results && typeof bank.results === 'object' && !Array.isArray(bank.results)
+            ? bank.results
+            : {};
+        const indexMap = new Map();
+        const questions = [];
+        oldQuestions.forEach((question, oldIndex) => {
+            const valid = question && typeof question.question === 'string'
+                && Array.isArray(question.options)
+                && question.options.length >= 2
+                && question.options.every(option => option && typeof option.letter === 'string' && typeof option.text === 'string')
+                && typeof question.answer === 'string';
+            if (valid) {
+                indexMap.set(oldIndex, questions.length);
+                questions.push(question);
+            }
+        });
+        bank.questions = questions;
+        bank.results = Object.fromEntries(Object.entries(oldResults).flatMap(([oldIndex, result]) => {
+            const newIndex = indexMap.get(Number(oldIndex));
+            if (newIndex === undefined || !result || !['correct', 'wrong'].includes(result.status)) return [];
+            return [[newIndex, result]];
+        }));
     }
     return banks;
 }
@@ -36,64 +64,89 @@ export function bankNameExists(name) {
 export function addQuestionBank(name, questions) {
     const sourceQuestions = Array.isArray(questions) ? questions : [];
     const finalName = name || ('题库 ' + (banks.length + 1));
-    const newQs = sourceQuestions
-        .filter(q => q && typeof q.question === 'string' && Array.isArray(q.options) && q.options.length > 0)
-        .map(q => ({
-            question: q.question,
-            options: q.options
-                .filter(o => o && typeof o.letter === 'string')
-                .map(o => ({ letter: o.letter, text: o.text || '' })),
-            answer: q.answer,
-            explanation: q.explanation || ''
-        }))
-        .filter(q => q.options.length > 0);
-
-    if (newQs.length === 0) {
-        return { bank: null, merged: false, added: 0, total: 0, saved: false, reason: 'empty' };
-    }
-
-    // 同名题库合并
-    const existing = banks.find(b => b.name === finalName);
-    if (existing) {
-        const existingTexts = new Set(existing.questions.map(q => q.question));
-        let added = 0;
-        for (const q of newQs) {
-            if (!existingTexts.has(q.question)) {
-                existing.questions.push(q);
-                existingTexts.add(q.question);
-                added++;
+    const mappedQuestions = sourceQuestions.map((question, sourceIndex) => ({
+        sourceIndex,
+        question: question && typeof question.question === 'string' && Array.isArray(question.options)
+            ? {
+                question: question.question,
+                options: question.options
+                    .filter(option => option && typeof option.letter === 'string')
+                    .map(option => ({ letter: option.letter, text: option.text || '' })),
+                answer: question.answer,
+                explanation: question.explanation || ''
             }
-        }
-        const saved = saveBanks();
-        return { bank: existing, merged: true, added, total: existing.questions.length, saved };
+            : null
+    })).filter(item => item.question?.options.length > 0);
+
+    if (!mappedQuestions.length) {
+        return { bank: null, merged: false, added: 0, total: 0, saved: false, reason: 'empty', questionIndices: [] };
     }
 
-    const bank = {
+    const existing = banks.find(bank => bank.name === finalName);
+    const before = existing ? JSON.stringify(existing) : null;
+    const bank = existing || {
         id: createBankId(),
         name: finalName,
-        questions: newQs,
+        questions: [],
         createdAt: Date.now(),
         results: {}
     };
-    banks.unshift(bank);
+    const indexes = new Map(bank.questions.map((question, index) => [question.question, index]));
+    const questionIndices = [];
+    let added = 0;
+
+    for (const item of mappedQuestions) {
+        let index = indexes.get(item.question.question);
+        if (index === undefined) {
+            index = bank.questions.length;
+            bank.questions.push(item.question);
+            indexes.set(item.question.question, index);
+            added++;
+        }
+        questionIndices[item.sourceIndex] = index;
+    }
+
+    if (!existing) banks.unshift(bank);
     const saved = saveBanks();
-    return { bank, merged: false, added: newQs.length, total: newQs.length, saved };
+    if (!saved) {
+        if (existing) {
+            Object.assign(existing, JSON.parse(before));
+        } else {
+            banks = banks.filter(item => item !== bank);
+        }
+    }
+
+    return {
+        bank,
+        merged: !!existing,
+        added,
+        total: bank.questions.length,
+        saved,
+        questionIndices
+    };
 }
 
 export function deleteQuestionBank(id) {
-    banks = banks.filter(b => b.id !== id);
-    return saveBanks();
+    const previousBanks = banks;
+    banks = banks.filter(bank => bank.id !== id);
+    const saved = saveBanks();
+    if (!saved) banks = previousBanks;
+    return saved;
 }
 
 export function clearAllBanks() {
+    const previousBanks = banks;
     banks = [];
-    return saveBanks();
+    const saved = saveBanks();
+    if (!saved) banks = previousBanks;
+    return saved;
 }
 
 export function updateBankResults(bankId, userAnswers, questions) {
     const bank = banks.find(b => b.id === bankId);
     if (!bank || !Array.isArray(userAnswers) || !Array.isArray(questions)) return false;
 
+    const previousResults = { ...bank.results };
     for (let i = 0; i < questions.length; i++) {
         const currentQuestion = questions[i];
         if (!currentQuestion) continue;
@@ -123,14 +176,19 @@ export function updateBankResults(bankId, userAnswers, questions) {
         };
     }
 
-    return saveBanks();
+    const saved = saveBanks();
+    if (!saved) bank.results = previousResults;
+    return saved;
 }
 
 export function resetBankResults(bankId) {
     const bank = banks.find(b => b.id === bankId);
     if (!bank) return false;
+    const previousResults = bank.results;
     bank.results = {};
-    return saveBanks();
+    const saved = saveBanks();
+    if (!saved) bank.results = previousResults;
+    return saved;
 }
 
 export function getBankStats(bank) {
