@@ -18,10 +18,10 @@ EasyExam 是一个纯前端选择题练习应用。无需构建或后端服务�
 
 ```bash
 # Python
-python -m http.server 8080 --directory docs
+python -m http.server 9090 --directory docs
 ```
 
-然后打开 <http://localhost:8080>。
+然后打开 <http://localhost:9090>。
 
 也可以直接打开 `docs/index.html`；部分浏览器对 `file://` 下的模块加载有限制，因此遇到空白页面时请改用本地服务器。
 
@@ -91,16 +91,6 @@ API Token 与题库等设置保存在当前浏览器的 `localStorage`。Token �
 ## 快捷键
 
 答题页面启用快捷键后，默认按 `1` 至 `4` 选择 A 至 D，按 `←` / `→` 切换题目。快捷键可在设置中修改。
-
-## 开发与测试
-
-项目没有构建步骤，前端使用原生 JavaScript ES Modules。运行无第三方依赖的回归检查需要 Node.js 18 或更新版本：
-
-```bash
-npm test
-```
-
-核心实现位于 `docs/src/`：`core/` 包含解析、存储和数据处理；`features/` 包含答题、题库和 AI 流程；`utils/` 包含通用工具。静态页面与样式分别位于 `docs/index.html` 和 `docs/styles/`。
 
 ## 许可证
 
